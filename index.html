@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Render Userbot Env Launcher</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      max-width: 980px;
+      margin: 28px auto;
+      padding: 0 16px;
+    }
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    h2, h3 { margin-top: 0; }
+    .sub {
+      color: #8b949e;
+      margin-top: -6px;
+      font-size: 13.5px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 680px) {
+      .row { grid-template-columns: 1fr; }
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: #8b949e;
+      margin-bottom: 6px;
+    }
+    input, textarea {
+      width: 100%;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      color: #e6edf3;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+    }
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      padding: 10px 15px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: #21262d;
+      border: 1px solid #30363d;
+    }
+    button.primary {
+      background: #238636;
+      border-color: #2ea043;
+    }
+    button.danger {
+      background: #da3633;
+      border-color: #f85149;
+    }
+    .hidden { display: none; }
+    .slot-box {
+      background: #0d1117;
+      border: 1px dashed #30363d;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 10px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      color: #79c0ff;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .instances {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .inst-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+    }
+    #terminal {
+      background: #010409;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 14px;
+      height: 360px;
+      overflow-y: auto;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #c9d1d9;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .notice {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #3fb950;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Render Userbot Host Controller</h2>
+    <p class="sub">Add API ID, API Hash, and Session, save to a dedicated <code>.env</code> file, and start. Inputs clear automatically after launch so you can host another userbot.</p>
+
+    <div class="actions" style="margin-top:0; margin-bottom:14px;">
+      <button type="button" onclick="toggleField('apiIdWrap')">Add API ID</button>
+      <button type="button" onclick="toggleField('apiHashWrap')">Add API Hash</button>
+      <button type="button" onclick="toggleField('sessionWrap')">Add Session</button>
+      <button type="button" class="primary" onclick="startEnvUserbot()">Start Env</button>
+      <button type="button" onclick="clearFormInputs()">Clear Inputs</button>
+    </div>
+
+    <form id="userbotForm" onsubmit="event.preventDefault(); startEnvUserbot();">
+      <div class="row">
+        <div>
+          <label for="botLabel">Instance Name (optional, e.g. bot2)</label>
+          <input id="botLabel" type="text" placeholder="bot1" />
+        </div>
+        <div>
+          <label for="ownerId">Owner Telegram ID (optional)</label>
+          <input id="ownerId" type="text" placeholder="8504949304" />
+        </div>
+      </div>
+
+      <div id="apiIdWrap" style="margin-bottom:12px;">
+        <label for="apiId">API ID</label>
+        <input id="apiId" type="text" placeholder="33356966" autocomplete="off" />
+      </div>
+
+      <div id="apiHashWrap" style="margin-bottom:12px;">
+        <label for="apiHash">API Hash</label>
+        <input id="apiHash" type="text" placeholder="21e3b6790de300b0e5b0da20e090d7f8" autocomplete="off" />
+      </div>
+
+      <div id="sessionWrap" style="margin-bottom:12px;">
+        <label for="sessionString">String Session</label>
+        <textarea id="sessionString" placeholder="1BVtsOHc..."></textarea>
+      </div>
+
+      <div id="stagedPreview" class="slot-box hidden"></div>
+      <div id="noticeBox" class="notice"></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>Running &amp; Saved Env Instances</h3>
+    <div id="instancesList" class="instances">Loading...</div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0;">Realtime Terminal Log</h3>
+      <button type="button" onclick="clearTerminalView()">Clear Log View</button>
+    </div>
+    <div id="terminal"></div>
+  </div>
+
+  <script>
+    const terminalEl = document.getElementById("terminal");
+    const noticeEl = document.getElementById("noticeBox");
+    const previewEl = document.getElementById("stagedPreview");
+
+    function toggleField(id) {
+      const el = document.getElementById(id);
+      el.classList.toggle("hidden");
+      const input = el.querySelector("input, textarea");
+      if (!el.classList.contains("hidden") && input) {
+        input.focus();
+      }
+      updatePreview();
+    }
+
+    function updatePreview() {
+      const apiId = document.getElementById("apiId").value.trim();
+      const apiHash = document.getElementById("apiHash").value.trim();
+      const session = document.getElementById("sessionString").value.trim();
+      if (!apiId && !apiHash && !session) {
+        previewEl.classList.add("hidden");
+        previewEl.textContent = "";
+        return;
+      }
+      previewEl.classList.remove("hidden");
+      previewEl.textContent =
+        "Staged Env:\\n" +
+        "TG_API_ID=" + (apiId || "(not set)") + "\\n" +
+        "TG_API_HASH=" + (apiHash || "(not set)") + "\\n" +
+        "TG_OWNER_SESSION=" + (session ? session.slice(0, 18) + "..." + session.slice(-10) : "(not set)");
+    }
+
+    function clearFormInputs() {
+      document.getElementById("userbotForm").reset();
+      updatePreview();
+    }
+
+    function clearTerminalView() {
+      terminalEl.textContent = "";
+    }
+
+    function appendLog(line) {
+      terminalEl.textContent += (terminalEl.textContent ? "\\n" : "") + line;
+      terminalEl.scrollTop = terminalEl.scrollHeight;
+    }
+
+    async function startEnvUserbot() {
+      const payload = {
+        label: document.getElementById("botLabel").value.trim(),
+        owner_id: document.getElementById("ownerId").value.trim(),
+        api_id: document.getElementById("apiId").value.trim(),
+        api_hash: document.getElementById("apiHash").value.trim(),
+        session: document.getElementById("sessionString").value.trim(),
+      };
+
+      noticeEl.style.color = "#8b949e";
+      noticeEl.textContent = "Saving .env and starting userbot...";
+
+      try {
+        const res = await fetch("/start-env", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          noticeEl.style.color = "#f85149";
+          noticeEl.textContent = data.error || "Failed to start userbot.";
+          return;
+        }
+        clearFormInputs();
+        noticeEl.style.color = "#3fb950";
+        noticeEl.textContent = "Started " + data.instance_id + " (env: " + data.env_file + "). Ready for another userbot.";
+        await refreshInstances();
+      } catch (err) {
+        noticeEl.style.color = "#f85149";
+        noticeEl.textContent = "Request error: " + err;
+      }
+    }
+
+    async function stopInstance(instanceId) {
+      await fetch("/stop-instance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ instance_id: instanceId }),
+      });
+      await refreshInstances();
+    }
+
+    async function refreshInstances() {
+      const res = await fetch("/instances");
+      const data = await res.json();
+      const container = document.getElementById("instancesList");
+      if (!data.instances || data.instances.length === 0) {
+        container.innerHTML = '<div style="color:#8b949e;">No userbot instances launched yet.</div>';
+        return;
+      }
+      container.innerHTML = data.instances.map(item =>
+        '<div class="inst-item">' +
+          '<div>' +
+            '<strong>' + item.id + '</strong> — env: <code>' + item.env_file + '</code> — status: <span>' + (item.running ? 'RUNNING' : 'STOPPED') + '</span>' + (item.pid ? ' (PID ' + item.pid + ')' : '') +
+          '</div>' +
+          (item.running ? '<button class="danger" onclick="stopInstance(\'' + item.id + '\')">Stop</button>' : '') +
+        '</div>'
+      ).join("");
+    }
+
+    ["apiId", "apiHash", "sessionString"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updatePreview);
+    });
+
+    const evtSource = new EventSource("/logs");
+    evtSource.onmessage = (event) => {
+      appendLog(event.data);
+    };
+
+    refreshInstances();
+    setInterval(refreshInstances, 4000);
+  </script>
+</body>
+</html>

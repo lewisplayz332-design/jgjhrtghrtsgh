@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import re
 import socket
@@ -11,6 +12,12 @@ from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 from aiohttp import web
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="[%(levelname)s/%(asctime)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("app_controller")
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -558,6 +565,16 @@ if __name__ == "__main__":
 '''
 
 
+def _normalize_session_string(raw: str) -> str:
+    cleaned = "".join(raw.split()).strip()
+    if not cleaned:
+        return ""
+    remainder = len(cleaned) % 4
+    if remainder:
+        cleaned += "=" * (4 - remainder)
+    return cleaned
+
+
 def emit_log(line: str):
     ts = datetime.now(timezone.utc).strftime("%H:%M:%S")
     formatted = f"[{ts}] {line}"
@@ -605,6 +622,8 @@ def _parse_env_file(env_path: Path) -> dict[str, str]:
         v = v.strip()
         if len(v) >= 2 and ((v[0] == '"' and v[-1] == '"') or (v[0] == "'" and v[-1] == "'")):
             v = v[1:-1]
+        if k in ("TG_OWNER_SESSION", "TG_REP1_SESSION", "TG_REP2_SESSION"):
+            v = _normalize_session_string(v)
         values[k] = v
     return values
 
@@ -625,7 +644,6 @@ def _slug_label(label: str, fallback: str) -> str:
 
 
 def launch_instance_from_env(instance_id: str, env_path: Path) -> dict:
-    global INSTANCE_COUNTER
     existing = INSTANCES.get(instance_id)
     if existing and existing.get("running") and existing.get("proc"):
         try:
@@ -678,7 +696,7 @@ async def start_env_handler(request: web.Request) -> web.Response:
 
     api_id = str(payload.get("api_id", "")).strip()
     api_hash = str(payload.get("api_hash", "")).strip()
-    session = str(payload.get("session", "")).strip()
+    session = _normalize_session_string(str(payload.get("session", "")))
     owner_id = str(payload.get("owner_id", "")).strip()
     raw_label = str(payload.get("label", "")).strip()
 
@@ -776,7 +794,6 @@ async def logs_handler(request: web.Request) -> web.StreamResponse:
                 line = await asyncio.wait_for(queue.get(), timeout=20.0)
                 await resp.write(f"data: {line}\n\n".encode("utf-8"))
             except asyncio.TimeoutError:
-                # Keep SSE connection alive across proxies
                 await resp.write(b": keepalive\n\n")
     except (asyncio.CancelledError, ConnectionResetError):
         pass
